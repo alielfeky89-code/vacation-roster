@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>روستر الإجازات</title>
+<style>
+  /* أدوات تنسيق بسيطة (بدون مكتبات خارجية) */
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; font-size: 15px; -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; cursor: pointer; }
+  input { cursor: text; }
+  h1, h3, p, ul { margin: 0; } ul { padding: 0; list-style: none; }
+  .hidden { display: none !important; } .block { display: block; }
+  .flex { display: flex; } .flex-wrap { flex-wrap: wrap; } .items-center { align-items: center; } .justify-between { justify-content: space-between; }
+  .gap-2 { gap: .5rem; } .w-full { width: 100%; } .max-w-5xl { max-width: 64rem; } .mx-auto { margin-inline: auto; }
+  .p-3 { padding: .75rem; } .p-4 { padding: 1rem; } .p-5 { padding: 1.25rem; } .pb-4 { padding-bottom: 1rem; } .mt-1 { margin-top: .25rem; } .mb-2 { margin-bottom: .5rem; }
+  .space-y-1 > * + * { margin-top: .25rem; } .space-y-2 > * + * { margin-top: .5rem; } .space-y-3 > * + * { margin-top: .75rem; } .space-y-4 > * + * { margin-top: 1rem; }
+  .overflow-x-auto { overflow-x: auto; } .border-collapse { border-collapse: collapse; } .text-center { text-align: center; }
+  .text-xs { font-size: 12px; } .text-sm { font-size: 13px; } .text-2xl { font-size: 1.5rem; }
+  .font-semibold { font-weight: 600; } .font-bold { font-weight: 700; } .font-extrabold { font-weight: 800; }
+</style>
+<style>
+  /* ثيم بوستا: أسود + أحمر — غيّر الألوان من هنا */
+  .theme {
+    --red: #E30613; --red-dark: #b0040e;
+    --bg: #0b0b0b; --card-bg: #161616; --line: #2a2a2a;
+    --text: #f5f5f5; --sub: #9a9a9a;
+  }
+  html, body { background: #0b0b0b; }
+  body.theme { background: var(--bg); color: var(--text); font-family: "Cairo", "Segoe UI", Tahoma, sans-serif; }
+  .theme .card { background: var(--card-bg); border: 1px solid var(--line); border-radius: 14px; }
+  .theme .muted { color: var(--sub); }
+  .theme .inp { background: #0f0f0f; border: 1px solid var(--line); border-radius: 10px; padding: .6rem .8rem; width: 100%; color: var(--text); color-scheme: dark; }
+  .theme .inp:focus { outline: 2px solid var(--red); outline-offset: 1px; }
+  .theme .btn2 { border: 1px solid var(--line); border-radius: 10px; padding: .55rem .8rem; color: var(--text); }
+  .theme .btn2:hover { border-color: var(--red); color: var(--red); }
+  .theme .tab { padding: .55rem 1rem; border-radius: 10px; font-weight: 700; white-space: nowrap; background: var(--card-bg); border: 1px solid var(--line); color: var(--text); }
+  .theme .tab.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .theme .chip { display:inline-block; padding: .25rem .6rem; border-radius: 999px; font-size: 13px; border: 1px solid var(--line); }
+  .theme .chip.off { background: color-mix(in srgb, var(--red) 22%, transparent); border-color: var(--red); color: #fff; }
+  .theme table td, .theme table th { border-bottom: 1px solid var(--line); padding: .35rem .4rem; text-align: center; font-size: 12px; }
+  .theme .dot { width: 18px; height: 18px; border-radius: 5px; display:inline-block; background: var(--red); }
+  .theme .sticky-col { position: sticky; right: 0; background: var(--card-bg); z-index: 1; text-align: right !important; white-space: nowrap; }
+  .theme .fri { background: #222; color: var(--sub); }
+  .theme .hero { background: linear-gradient(135deg, var(--red) 0%, var(--red-dark) 60%, #000 100%); border: none; color: #fff; }
+  .theme .hero .muted { color: #ffd6d8; }
+</style>
+</head>
+<body class="theme antialiased">
+<div class="max-w-5xl mx-auto p-4 space-y-4">
+
+  <header class="card hero p-5">
+    <h1 class="text-2xl font-extrabold">روستر الإجازات</h1>
+    <p class="muted text-sm mt-1" id="periodText"></p>
+  </header>
+
+  <nav class="flex gap-2 overflow-x-auto">
+    <button class="tab on" data-tab="me">أنا إجازة إمتى؟</button>
+    <button class="tab" data-tab="day">مين إجازة يوم...؟</button>
+    <button class="tab" data-tab="all">الجدول الكامل</button>
+  </nav>
+
+  <!-- بحث بالاسم / الكود -->
+  <section id="tab-me" class="card p-4 space-y-3">
+    <label class="block text-sm font-semibold">اكتب اسمك أو الكود بتاعك</label>
+    <input id="q" class="inp" placeholder="مثال: أحمد أو 1023" autocomplete="off" />
+    <div id="meResult" class="space-y-3"></div>
+  </section>
+
+  <!-- بحث باليوم -->
+  <section id="tab-day" class="card p-4 space-y-3 hidden">
+    <label class="block text-sm font-semibold">اختار اليوم</label>
+    <div class="flex gap-2 items-center">
+      <button class="btn2" id="prevDay" title="اليوم اللي قبله">→</button>
+      <input id="dayInput" type="date" class="inp" />
+      <button class="btn2" id="nextDay" title="اليوم اللي بعده">←</button>
+    </div>
+    <select id="dayTeam" class="inp"></select>
+    <div id="dayResult" class="space-y-3"></div>
+  </section>
+
+  <!-- الجدول الكامل -->
+  <section id="tab-all" class="card p-4 space-y-3 hidden">
+    <select id="allTeam" class="inp"></select>
+    <div class="overflow-x-auto"><table id="allTable" class="w-full border-collapse"></table></div>
+    <p class="muted text-xs">المربع الأخضر = يوم إجازة — «ع» = الجمعة عطلة للكل.</p>
+  </section>
+
+  <footer class="muted text-xs text-center pb-4">للتبديل: اتفق مع زميل من نفس التيم وبلّغ مديرك قبلها.</footer>
+</div>
+
+<script>
+/* =====================================================================
+   البيانات — عدّل هنا بس
+   ---------------------------------------------------------------------
+   EMPLOYEES = سطر لكل موظف:  الكود <TAB> الاسم <TAB> القسم
+               (تقدر تنسخها من الإكسيل وتلزقها زي ما هي)
+   TEAMS     = كل تيم: الأقسام اللي فيه + عدد الحاضرين المطلوب كل يوم
+               عدد الإجازات في اليوم = عدد الموظفين − عدد الحاضرين
+   ===================================================================== */
+const START  = "2026-12-21";   // أول يوم في الشهر
+const END    = "2027-01-20";   // آخر يوم
+const SKIP_FIRST_DAY = true;   // أول يوم إجازاته متغطية خلاص
+
+const EMPLOYEES = `
+9160	Zyad Mohamed habshy	Bulky
+5169	Khaled Abdelmonsef Mohamed	Bulky
+5185	Mohamed Saeed Mohamed	Bulky
+5197	Waleed Mohamed Khattab Khalil	Bulky
+106	Ahmed Mostafa Ahmed	Bulky
+4899	Mohamed Ahmed Fathy Ibrahim	Bulky
+8149	Ahmed Hamdy Mohamed	Bulky
+110	Ahmed Adel El-Sayed Sherif	Bulky
+9158	Hazem Tarek abdelrazek	Receive
+2970	Ibrahim Hani Ibrahim	Receive
+4142	Omar Ahmed Elsayed	Receive
+5019	سيف عمرو عبد الرحمن	Receive
+5201	Mohamed Rizk Eid	Receive
+5202	Mostafa Mahmoud Saeed Mohamed	Receive
+7541	Abdelazeem Gamal Abdelazeem	Receive
+113	Mazen Ahmed Salah Eldin	Receive
+4906	Abdelrahman Tarek Sadeq El Sayed	Receive
+5017	شهاب احمد سليمان	Receive
+5167	Hossam Mohamed Mahmoud	Receive
+5171	Seif Emad Mahmoud	Receive
+5172	Shehab Gaber Abdel Salam	Receive
+5191	Mohamed Nasr Abdel Gawad	Receive
+5207	محمد ايمن عبداللطيف	Receive
+6541	Abdo mohamed Abdo	Receive
+7889	Ahmed Reda Azoz	sorting
+9159	Abdelrahman Amein Moslehy	sorting
+4954	اسلام السيد عبد المنعم	sorting
+5164	Ahmed Mohamed Gadelhaq	sorting
+5168	Hassan Amin Moslehy	sorting
+5174	Abdelrahman Elsayed Shaaban	sorting
+5184	Mohamed Hossam Ali	sorting
+5195	Mostafa El Sayed Ramadan	sorting
+5199	Adel Abdel Nasser	sorting
+5208	محمد عاطف عبدالرحمن	sorting
+5211	محمود السيد جاد	sorting
+6731	مؤمن عبد الحليم عبد الرحمن	sorting
+7662	Nasser Mohamed Mohamed	sorting
+8520	Hassan Mahmoud Ahmed	sorting
+8521	Mohamed Abdelaty Abdelalim	sorting
+6729	Nour mohamed Hassan	sorting
+7008	Mahmoud Mohamed Mahmoud Mohamed	sorting
+7167	Hassan Metwally Mostafa	sorting
+2971	Marwan Morsi Abdel-Razek	sorting
+4889	Mazen Ibrahim Amin Radwan Abdelrahim	sorting
+4894	Kamal Mohamed Kamal Hussein Ali	sorting
+5022	محمد السيد عبد المعطي	sorting
+5173	Azer Gamal Azer	sorting
+5180	Omar Yousry Youssef	sorting
+6618	mohamed salah saeed mohamed	sorting
+9470	Ibraim Mohamed Ibrahim	Transfer
+108	Mohamed Abdelmotamad Syad	Transfer
+4911	Ali Mohamed Ali	Transfer
+4955	اسامه محمود سعد	Transfer
+5186	Mohamed Saeed Naim	Transfer
+5200	Mahmoud Reda Masry	Transfer
+5209	Abdelrahman Khaled Ali	Transfer
+5210	Youssef Ahmed Mohamed	Transfer
+6732	احمد شعبان مسعود	Transfer
+8512	Mohamed Adel fakhry	Transfer
+8522	Mahmoud Ahmed Aly	Transfer
+7890	Mohamed Rabi Ismail	Transfer
+115	Mohamed Ibrahim Hussein Tolba	Transfer
+4904	Abdelrahman Osama Mohamed El-Daragily	Receive
+5007	محمد احمد محمد علي	Transfer
+5183	Mohamed Ahmed Mohamed Saad	Transfer
+6548	Saeed Saeed Naeem Abdulkhaleq	Transfer
+6567	احمد سعد حسين	Transfer
+6571	mostafa ashry ahmed	Transfer
+7540	Mohamed Ehab Hamdy	Transfer
+7543	Mohamed Aly Mohamed	Transfer
+8513	joseph kamal shamon	Transfer
+`;
+
+const TEAMS = [
+  { name: "الترانسفير والبالكي", sections: ["transfer", "bulky"], active: 27 },
+  { name: "الريسيفر",            sections: ["receive"],           active: 15 },
+  { name: "السورت",              sections: ["sorting"],           active: 22 },
+];
+/* ===================================================================== */
+
+const DAY_NAMES = ["الأحد","الاتنين","التلات","الأربع","الخميس","الجمعة","السبت"];
+const MS = 86400000;
+const toUTC = s => { const [y,m,d] = s.split("-").map(Number); return Date.UTC(y, m-1, d); };
+const iso = t => new Date(t).toISOString().slice(0,10);
+const pretty = t => { const d = new Date(t); return DAY_NAMES[d.getUTCDay()] + " " + d.getUTCDate() + "/" + (d.getUTCMonth()+1); };
+
+const allDays = [];
+for (let t = toUTC(START); t <= toUTC(END); t += MS) allDays.push(t);
+const HOLIDAY_WEEKDAY = 5;     // الجمعة عطلة للكل — مبتدخلش في التوزيع
+const isHoliday = t => new Date(t).getUTCDay() === HOLIDAY_WEEKDAY;
+const workDays = (SKIP_FIRST_DAY ? allDays.slice(1) : allDays).filter(t => !isHoliday(t));
+
+// قراءة القايمة
+const SECTION_LABEL = { bulky: "Bulky", transfer: "Transfer", receive: "Receive", sorting: "Sorting" };
+const rows = EMPLOYEES.trim().split("\n").map(l => l.split("\t").map(x => x.trim().replace(/\s*-$/, "")))
+  .filter(r => r.length >= 3 && r[0]);
+TEAMS.forEach(team => {
+  // نوزّع الأقسام جوه التيم بالتناوب (مثلاً Bulky وسط Transfer) عشان ميطلعوش إجازة مع بعض
+  const bySec = team.sections.map(s => rows.filter(r => r[2].toLowerCase() === s));
+  const keyed = [];
+  bySec.forEach(list => list.forEach((r, i) => keyed.push({ r, k: (i + 0.5) / list.length })));
+  keyed.sort((a, b) => a.k - b.k);
+  team.members = keyed.map(x => x.r);
+  team.off = Math.max(0, team.members.length - team.active);
+});
+
+/* التوزيع: دور بالتبادل (round-robin) جوه كل تيم.
+   كل يوم بياخد "off" موظفين بالدور، فالإجازات بتتوزع بالتساوي
+   ومتباعدة عن بعض، والفرق بين أي اتنين في نفس التيم يوم واحد بالكتير. */
+const schedule = {};   // day -> [{team, code, name}]
+const people = [];     // {team, code, name, days:[]}
+TEAMS.forEach((team, ti) => {
+  const n = team.members.length;
+  const persons = team.members.map(([code, name, sec]) => ({ team: team.name, ti, code: String(code), name, sec: SECTION_LABEL[sec.toLowerCase()] || sec, days: [] }));
+  people.push(...persons);
+  let slot = 0;
+  workDays.forEach(day => {
+    const k = Math.min(team.off, n);
+    for (let j = 0; j < k; j++) {
+      const p = persons[slot % n]; slot++;
+      p.days.push(day);
+      (schedule[day] ||= []).push(p);
+    }
+  });
+});
+
+/* ---------- واجهة ---------- */
+const $ = id => document.getElementById(id);
+$("periodText").textContent =
+  `الفترة من ${pretty(toUTC(START))} لحد ${pretty(toUTC(END))}` + (SKIP_FIRST_DAY ? ` — أول يوم (${pretty(allDays[0])}) متغطي خلاص.` : "");
+
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b));
+  ["me","day","all"].forEach(t => $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+});
+
+const norm = s => String(s).trim().toLowerCase()
+  .replace(/[أإآا]/g, "ا").replace(/ة/g, "ه").replace(/[ىي]/g, "ي").replace(/\s+/g, " ")
+  .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+
+function personCard(p) {
+  const chips = p.days.map(d => `<span class="chip off">${pretty(d)}</span>`).join(" ");
+  return `<div class="card p-3 space-y-2">
+    <div class="flex flex-wrap justify-between gap-2">
+      <div><b>${p.name}</b> <span class="muted text-sm">(${p.code})</span></div>
+      <span class="chip">${p.team} · ${p.sec}</span>
+    </div>
+    <div class="text-sm muted">عدد أيام الإجازة: <b>${p.days.length}</b></div>
+    <div class="flex flex-wrap gap-2">${chips}</div>
+  </div>`;
+}
+
+$("q").oninput = () => {
+  const q = norm($("q").value);
+  if (!q) { $("meResult").innerHTML = ""; return; }
+  const exact = people.filter(p => norm(p.code) === q);
+  const hits = exact.length ? exact : people.filter(p => norm(p.name).includes(q) || norm(p.code).includes(q));
+  $("meResult").innerHTML = hits.length
+    ? hits.slice(0, 10).map(personCard).join("") + (hits.length > 10 ? `<p class="muted text-sm">فيه ${hits.length} نتيجة — اكتب أكتر عشان تحدد.</p>` : "")
+    : `<p class="muted">مفيش حد بالاسم أو الكود ده.</p>`;
+};
+
+// تيمات في القوايم
+const teamOpts = `<option value="">كل التيمات</option>` + TEAMS.map((t,i) => `<option value="${i}">${t.name}</option>`).join("");
+$("dayTeam").innerHTML = teamOpts;
+$("allTeam").innerHTML = TEAMS.map((t,i) => `<option value="${i}">${t.name}</option>`).join("");
+
+// بحث باليوم
+const di = $("dayInput");
+di.min = iso(allDays[0]); di.max = iso(allDays[allDays.length-1]);
+const todayUTC = (() => { const n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); })();
+di.value = iso(Math.min(Math.max(todayUTC, workDays[0]), workDays[workDays.length-1]));
+
+function renderDay() {
+  if (!di.value) return;
+  const t = toUTC(di.value);
+  const tf = $("dayTeam").value;
+  if (SKIP_FIRST_DAY && t === allDays[0]) { $("dayResult").innerHTML = `<p class="muted">اليوم ده (${pretty(t)}) إجازاته متغطية خلاص.</p>`; return; }
+  if (isHoliday(t)) { $("dayResult").innerHTML = `<p class="muted">${pretty(t)} — الجمعة عطلة للكل، مفيش شغل.</p>`; return; }
+  const list = (schedule[t] || []).filter(p => tf === "" || String(p.ti) === tf);
+  if (!list.length) { $("dayResult").innerHTML = `<p class="muted">اليوم ده برّه الفترة.</p>`; return; }
+  const groups = TEAMS.map((team, i) => ({ team, ps: list.filter(p => p.ti === i) })).filter(g => g.ps.length);
+  $("dayResult").innerHTML = `<h3 class="font-bold">${pretty(t)}</h3>` + groups.map(g => `
+    <div class="card p-3">
+      <div class="font-semibold mb-2">${g.team.name} <span class="muted text-sm">(${g.ps.length} إجازة)</span></div>
+      <ul class="space-y-1">${g.ps.map(p => `<li>• ${p.name} <span class="muted text-sm">(${p.code} · ${p.sec})</span></li>`).join("")}</ul>
+    </div>`).join("");
+}
+di.onchange = renderDay; $("dayTeam").onchange = renderDay;
+const shift = d => { const t = toUTC(di.value) + d * MS; if (t >= allDays[0] && t <= allDays[allDays.length-1]) { di.value = iso(t); renderDay(); } };
+$("prevDay").onclick = () => shift(-1); $("nextDay").onclick = () => shift(1);
+renderDay();
+
+// الجدول الكامل
+function renderAll() {
+  const ti = Number($("allTeam").value);
+  const ps = people.filter(p => p.ti === ti);
+  const head = `<tr><th class="sticky-col">الموظف</th>${allDays.map(d => { const x = new Date(d); return `<th>${x.getUTCDate()}/${x.getUTCMonth()+1}<br><span class="muted">${DAY_NAMES[x.getUTCDay()].slice(0,3)}</span></th>`; }).join("")}<th>المجموع</th></tr>`;
+  const rows = ps.map(p => `<tr><td class="sticky-col">${p.name} <span class="muted">(${p.code})</span></td>${allDays.map(d => isHoliday(d) ? `<td class="fri">ع</td>` : `<td>${p.days.includes(d) ? '<span class="dot"></span>' : ""}</td>`).join("")}<td><b>${p.days.length}</b></td></tr>`).join("");
+  $("allTable").innerHTML = head + rows;
+}
+$("allTeam").onchange = renderAll;
+renderAll();
+</script>
+</body>
+</html>
